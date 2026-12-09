@@ -5,11 +5,71 @@
 
 generator client {
   provider = "prisma-client"
-  output   = "../generated/prisma"
+  output   = "../src/generated/prisma"
 }
 
 datasource db {
   provider = "postgresql"
+}
+
+enum Role {
+  EMPLOYEE
+  ADMIN
+}
+
+enum RequestType {
+  COMPLAINT
+  SUGGESTION
+}
+
+enum RequestStatus {
+  NEW
+  IN_PROGRESS
+  RESOLVED
+}
+model User {
+  id        Int       @id @default(autoincrement())
+  email     String    @unique
+  password  String
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  employee  Employee?
+  role      Role @default(EMPLOYEE)
+}
+
+model Section {
+  id        Int       @id @default(autoincrement())
+  name      String    @unique
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  requests  Request[]
+}
+
+model Employee {
+  id          Int       @id @default(autoincrement())
+  userId      Int       @unique
+  user        User      @relation(fields: [userId], references: [id])
+  firstName   String
+  lastName    String
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  requests    Request[]
+}
+
+model Request {
+  id            Int      @id @default(autoincrement())
+  employeeId    Int
+  title         String
+  type          RequestType
+  status        RequestStatus @default(NEW)
+  details       String
+  adminResponse String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  employee  Employee @relation(fields: [employeeId], references: [id])
+  section   Section @relation(fields: [sectionId], references: [id], onDelete: Restrict)
+  sectionId Int
 }
 
 model RevokedToken {

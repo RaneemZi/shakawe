@@ -1,59 +1,57 @@
 import { ApiBearerAuth } from '@nestjs/swagger';
-import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards, ForbiddenException, ParseIntPipe } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Body,
+  Patch,
+  Param,
+  UseGuards,
+  ForbiddenException,
+  ParseIntPipe,
+} from '@nestjs/common';
 import { UserService } from './user.service';
-import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
-import type { AuthenticatedRequest } from '../auth/jwt-auth.guard';
-import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import type { AuthenticatedRequest } from '../common/guards/jwt-auth.guard';
+import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { Req } from '@nestjs/common';
+import { Roles } from '../common/decorators/roles.decorator';
+import { RolesGuard } from '../common/guards/roles.guard';
+import { PositiveIdPipe } from '../common/pipes/positive-id.pipe';
 
+@ApiBearerAuth()
 @Controller('user')
 export class UserController {
   constructor(private readonly userService: UserService) {}
 
-  @Post()
-  create(@Body() createUserDto: CreateUserDto) {
-    return this.userService.create(createUserDto);
-  }
-
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('ADMIN')
   @Get()
   findAll() {
     return this.userService.findAll();
   }
 
-  @Get(':id')
-  @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
-  findOne(@Param('id', ParseIntPipe) id: number, @Req() request: AuthenticatedRequest) {
+  @Get(':id')
+  findOne(
+    @Param('id', ParseIntPipe, PositiveIdPipe) id: number,
+    @Req() request: AuthenticatedRequest,
+  ) {
     if (request.user.sub !== id) {
       throw new ForbiddenException('You can only view your own account');
     }
     return this.userService.findOne(id);
   }
 
+  @UseGuards(JwtAuthGuard)
   @Patch(':id')
-  @ApiBearerAuth()
-  @UseGuards(JwtAuthGuard)
-  update(@Param('id', ParseIntPipe) id: number, 
-         @Body() updateUserDto: UpdateUserDto, 
-         @Req() request: AuthenticatedRequest,
-        ) {
-
-          if (request.user.sub !== id) {
-    throw new ForbiddenException('You can only update your own account');
-          }
+  update(
+    @Param('id', ParseIntPipe, PositiveIdPipe) id: number,
+    @Body() updateUserDto: UpdateUserDto,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    if (request.user.sub !== id) {
+      throw new ForbiddenException('You can only update your own account');
+    }
     return this.userService.update(id, updateUserDto);
-  }
-
-  @Delete(':id')
-  @ApiBearerAuth()
-  @UseGuards(JwtAuthGuard)
-  remove(@Param('id', ParseIntPipe) id: number,
-         @Req() request: AuthenticatedRequest,
-        ) {
-          if (request.user.sub !== id) {
-    throw new ForbiddenException('You can only delete your own account');
-          }
-    return this.userService.remove(id);
   }
 }

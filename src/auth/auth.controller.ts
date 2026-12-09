@@ -1,20 +1,20 @@
 import { ApiBearerAuth } from '@nestjs/swagger';
 import { Controller, Post, Body, Get, UseGuards } from '@nestjs/common';
 import { AuthService } from './auth.service';
-import { CreateUserDto } from '../user/dto/create-user.dto';
-import { LoginDto } from './dto/create-auth.dto';
+import { LoginDto } from './dto/login-auth.dto';
 import { HttpCode, HttpStatus } from '@nestjs/common';
-import { JwtAuthGuard } from './jwt-auth.guard';
+import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { Req } from '@nestjs/common';
-import type { AuthenticatedRequest } from './jwt-auth.guard';
+import type { AuthenticatedRequest } from '../common/guards/jwt-auth.guard';
+import { signupDto } from './dto/signup-auth.dto';
 
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
   @Post('signup')
-  signUp(@Body() createUserDto: CreateUserDto) {
-    return this.authService.signUp(createUserDto);
+  signUp(@Body() signupDto: signupDto) {
+    return this.authService.signUp(signupDto);
   }
 
   @Post('login')

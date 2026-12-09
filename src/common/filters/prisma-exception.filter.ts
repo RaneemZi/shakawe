@@ -22,13 +22,22 @@ export class PrismaExceptionFilter extends BaseExceptionFilter {
       );
     }
 
+    const adapterError = exception.meta?.driverAdapterError as
+      { cause?: { constraint?: { index?: string } } } | undefined;
+    const constraintIndex = adapterError?.cause?.constraint?.index;
+
     switch (exception.code) {
       case 'P2003': {
-        const adapterError = exception.meta?.driverAdapterError as
-          | { cause?: { constraint?: { index?: string } } }
-          | undefined;
+        if (constraintIndex === 'Request_employeeId_fkey') {
+          return super.catch(
+            new ConflictException(
+              'Cannot delete an employee with existing requests',
+            ),
+            host,
+          );
+        }
 
-        if (adapterError?.cause?.constraint?.index === 'UserBook_bookId_fkey') {
+        if (constraintIndex === 'UserBook_bookId_fkey') {
           return super.catch(new NotFoundException('Book was not found'), host);
         }
 
@@ -44,7 +53,9 @@ export class PrismaExceptionFilter extends BaseExceptionFilter {
       case 'P2002':
         return super.catch(
           new ConflictException(
-            'A Record With This Unique Value Already Exists',
+            constraintIndex === 'User_email_key'
+              ? 'Email already exists'
+              : 'A Record With This Unique Value Already Exists',
           ),
           host,
         );
