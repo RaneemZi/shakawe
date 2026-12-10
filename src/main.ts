@@ -4,6 +4,7 @@ import { ValidationPipe } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { PrismaService } from './prisma/prisma.service';
 import { seedAdmin } from './prisma/seed-admin';
+import { seedSections } from './prisma/section-seed';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
@@ -53,7 +54,9 @@ async function bootstrap() {
   `,
 });
 
-  await seedAdmin(app.get(PrismaService));
+  const prisma = app.get(PrismaService);
+  await seedAdmin(prisma);
+  await seedSections(prisma);
   await app.listen(process.env.PORT ?? 3000);
 }
 

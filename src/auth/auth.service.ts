@@ -40,8 +40,12 @@ export class AuthService {
             id: true,
             firstName: true,
             lastName: true,
+            createdAt: true,
+            updatedAt: true,
           },
         },
+        createdAt: true,
+        updatedAt: true,
       },
     });
   }

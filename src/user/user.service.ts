@@ -3,6 +3,13 @@ import { UpdateUserDto } from './dto/update-user.dto';
 import { PrismaService } from '../prisma/prisma.service';
 import * as argon2 from 'argon2';
 
+const userSelect = {
+  id: true,
+  email: true,
+  role: true,
+  createdAt: true,
+  updatedAt: true,
+} as const;
 @Injectable()
 export class UserService {
   constructor(private prisma: PrismaService) {}
@@ -10,14 +17,14 @@ export class UserService {
   findAll() {
     return this.prisma.user.findMany({
       orderBy: { id: 'asc' },
-      select: { id: true, email: true, role: true },
+      select: userSelect,
     });
   }
 
   findOne(id: number) {
     return this.prisma.user.findUnique({
       where: { id },
-      select: { id: true, email: true, role: true },
+      select: userSelect,
     });
   }
 
@@ -32,7 +39,7 @@ export class UserService {
           ? { password: await argon2.hash(password) }
           : {}),
       },
-      select: { id: true, email: true, role: true },
+      select: userSelect,
     });
   }
 

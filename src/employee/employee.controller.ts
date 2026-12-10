@@ -8,10 +8,12 @@ import {
   Delete,
   ParseIntPipe,
   Req,
+  HttpCode,
+  HttpStatus,
 } from '@nestjs/common';
 import { EmployeeService } from './employee.service';
 import { UpdateEmployeeDto } from './dto/update-employee.dto';
-import { ApiBearerAuth } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiNoContentResponse } from '@nestjs/swagger';
 import { UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
@@ -39,29 +41,42 @@ export class EmployeeController {
   }
 
   @UseGuards(JwtAuthGuard)
+  @Get('me')
+  findMe(@Req() request: AuthenticatedRequest) {
+    return this.employeeService.findMe(request.user.sub);
+  }
+
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('ADMIN')
   @Get(':id')
-  findOne(
-    @Param('id', ParseIntPipe, PositiveIdPipe) id: number,
-    @Req() request: AuthenticatedRequest,
-  ) {
-    return this.employeeService.findOne(id, request.user.sub);
+  findOne(@Param('id', ParseIntPipe, PositiveIdPipe) id: number) {
+    return this.employeeService.findOne(id);
   }
 
   @UseGuards(JwtAuthGuard)
-  @Patch(':id')
-  update(
-    @Param('id', ParseIntPipe, PositiveIdPipe) id: number,
+  @Patch('me')
+  updateMe(
     @Body() dto: UpdateEmployeeDto,
     @Req() request: AuthenticatedRequest,
   ) {
-    return this.employeeService.update(id, request.user.sub, dto);
+    return this.employeeService.updateMe(request.user.sub, dto);
   }
-  @UseGuards(JwtAuthGuard)
-  @Delete(':id')
-  remove(
+
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('ADMIN')
+  @Patch(':id')
+  updateById(
     @Param('id', ParseIntPipe, PositiveIdPipe) id: number,
-    @Req() request: AuthenticatedRequest,
+    @Body() dto: UpdateEmployeeDto,
   ) {
-    return this.employeeService.remove(id, request.user.sub);
+    return this.employeeService.updateById(id, dto);
+  }
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('ADMIN')
+  @Delete(':id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiNoContentResponse({ description: 'Section deleted successfully' })
+ async remove(@Param('id', ParseIntPipe, PositiveIdPipe) id: number) {
+    await this.employeeService.remove(id);
   }
 }

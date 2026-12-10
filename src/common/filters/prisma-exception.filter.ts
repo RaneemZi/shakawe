@@ -37,8 +37,13 @@ export class PrismaExceptionFilter extends BaseExceptionFilter {
           );
         }
 
-        if (constraintIndex === 'UserBook_bookId_fkey') {
-          return super.catch(new NotFoundException('Book was not found'), host);
+        if (constraintIndex === 'Request_sectionId_fkey') {
+          return super.catch(
+            new ConflictException(
+              'Cannot delete a section with existing requests',
+            ),
+            host,
+          );
         }
 
         return super.catch(exception, host);

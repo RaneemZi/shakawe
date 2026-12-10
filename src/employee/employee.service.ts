@@ -3,8 +3,19 @@ import { UpdateEmployeeDto } from './dto/update-employee.dto';
 import { signupDto } from '../auth/dto/signup-auth.dto';
 import { AuthService } from '../auth/auth.service';
 import { PrismaService } from '../prisma/prisma.service';
+import type { Prisma } from '../generated/prisma/client';
 import * as argon2 from 'argon2';
 
+const employeeSelect = {
+  id: true,
+  firstName: true,
+  lastName: true,
+  user: {
+    select: { email: true, role: true, createdAt: true, updatedAt: true },
+  },
+  createdAt: true,
+  updatedAt: true,
+} satisfies Prisma.EmployeeSelect;
 @Injectable()
 export class EmployeeService {
   constructor(
@@ -19,38 +30,43 @@ export class EmployeeService {
   findAll() {
     return this.prisma.employee.findMany({
       orderBy: { id: 'asc' },
-      select: {
-        id: true,
-        firstName: true,
-        lastName: true,
-        user: {
-          select: { email: true, role: true },
-        },
-      },
+      select: employeeSelect,
     });
   }
 
-  findOne(id: number, userId: number) {
+  findOne(id: number) {
+    return this.findEmployee({ id });
+  }
+
+  findMe(userId: number) {
+    return this.findEmployee({ userId });
+  }
+
+  private findEmployee(where: Prisma.EmployeeWhereUniqueInput) {
     return this.prisma.employee.findUniqueOrThrow({
-      where: { id, userId },
-      select: {
-        id: true,
-        firstName: true,
-        lastName: true,
-        user: {
-          select: { email: true, role: true },
-        },
-      },
+      where,
+      select: employeeSelect,
     });
   }
 
-  async update(id: number, userId: number, dto: UpdateEmployeeDto) {
+  updateMe(userId: number, dto: UpdateEmployeeDto) {
+    return this.updateEmployee({ userId }, dto);
+  }
+
+  updateById(id: number, dto: UpdateEmployeeDto) {
+    return this.updateEmployee({ id }, dto);
+  }
+
+  private async updateEmployee(
+    where: Prisma.EmployeeWhereUniqueInput,
+    dto: UpdateEmployeeDto,
+  ) {
     const { firstname, lastname, email, password } = dto;
     const passwordHash =
       password !== undefined ? await argon2.hash(password) : undefined;
 
     return this.prisma.employee.update({
-      where: { id, userId },
+      where,
       data: {
         ...(firstname !== undefined ? { firstName: firstname } : {}),
         ...(lastname !== undefined ? { lastName: lastname } : {}),
@@ -67,21 +83,14 @@ export class EmployeeService {
             }
           : {}),
       },
-      select: {
-        id: true,
-        firstName: true,
-        lastName: true,
-        user: {
-          select: { email: true, role: true },
-        },
-      },
+      select: employeeSelect,
     });
   }
 
-  async remove(id: number, userId: number) {
+  async remove(id: number) {
     return this.prisma.$transaction(async (tx) => {
       const employee = await tx.employee.delete({
-        where: { id, userId },
+        where: { id },
         select: { id: true, userId: true },
       });
 
