@@ -38,7 +38,9 @@ export class RequestService {
     });
   }
 
-  findAll(query: ListRequestQueryDto) {
+  async findAll(query: ListRequestQueryDto) {
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 10;
     const { title, sectionName, type, status } = query;
     const where: Prisma.RequestWhereInput = {};
 
@@ -55,14 +57,18 @@ export class RequestService {
     if (type) where.type = type;
     if (status) where.status = status;
 
-    return this.prisma.request.findMany({
-      where,
-      orderBy: { id: 'asc' },
-      skip: ((query.page ?? 1) - 1) * (query.limit ?? 10),
-      take: query.limit ?? 10,
-      select: requestSelect,
-    });
-      
+    const [items, total] = await this.prisma.$transaction([
+      this.prisma.request.findMany({
+        where,
+        orderBy: { id: 'asc' },
+        skip: (page - 1) * limit,
+        take: limit,
+        select: requestSelect,
+      }),
+      this.prisma.request.count({ where }),
+    ]);
+
+    return { items, total, page, limit, totalPages: Math.ceil(total / limit) };
   }
 
   findMine(query: ListRequestQueryDto, userId: number) {
@@ -99,43 +105,6 @@ export class RequestService {
     });
   }
 
-  async complaintsReports() {
-    const complaints = { type: RequestType.COMPLAINT };
-    const [statusCounts, sections] = await this.prisma.$transaction(
-      [
-        this.prisma.request.groupBy({
-          by: ['status'],
-          where: complaints,
-          _count: { _all: true },
-        }),
-        this.prisma.section.findMany({
-          orderBy: { id: 'asc' },
-          select: {
-            id: true,
-            name: true,
-            _count: { select: { requests: { where: complaints } } },
-          },
-        }),
-      ],
-      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
-    );
-    const countsByStatus = new Map(
-      statusCounts.map(({ status, _count }) => [status, _count._all]),
-    );
-
-    return {
-      byStatus: Object.values(RequestStatus).map((status) => ({
-        status,
-        count: countsByStatus.get(status) ?? 0,
-      })),
-      bySection: sections.map(({ id, name, _count }) => ({
-        sectionId: id,
-        sectionName: name,
-        count: _count.requests,
-      })),
-    };
-  }
-
   updateMine(id: number, updateRequestDto: UpdateRequestDto, userId: number) {
     return this.changeNewRequest(id, userId, (where) =>
       this.prisma.request.update({
@@ -146,22 +115,61 @@ export class RequestService {
     );
   }
 
-  updateStatus(id: number, dto: AdminResponseRequestDto) {
+  async updateStatus(id: number, dto: AdminResponseRequestDto) {
     const { status, adminResponse } = dto;
-    return this.prisma.request.update({
-      where: { id },
-      data: { status, adminResponse },
-      select: requestSelect,
-    });
+
+    let allowedStatuses: RequestStatus[];
+
+    switch (status) {
+      case RequestStatus.RESOLVED:
+        allowedStatuses = [RequestStatus.NEW, RequestStatus.IN_PROGRESS];
+        break;
+      case RequestStatus.IN_PROGRESS:
+        allowedStatuses = [RequestStatus.NEW];
+        break;
+      default:
+        throw new ConflictException('Invalid status transition');
+    }
+    try {
+      return await this.prisma.request.update({
+        where: { id, status: { in: allowedStatuses } },
+        data: { status, adminResponse },
+        select: requestSelect,
+      });
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2025'
+      ) {
+        const request = await this.prisma.request.findUnique({
+          where: { id },
+          select: { id: true },
+        });
+
+        if (request) {
+          throw new ConflictException('Invalid status transition');
+        }
+      }
+
+      throw error;
+    }
+  }
+
+  async complaintsReports() {
+    return this.reportBody(RequestType.COMPLAINT);
   }
 
   async suggestionsReports() {
-    const suggestions = { type: RequestType.SUGGESTION };
+    return this.reportBody(RequestType.SUGGESTION);
+  }
+
+  async reportBody(type: RequestType) {
+    const where = { type };
     const [statusCounts, sections] = await this.prisma.$transaction(
       [
         this.prisma.request.groupBy({
           by: ['status'],
-          where: suggestions,
+          where,
           _count: { _all: true },
         }),
         this.prisma.section.findMany({
@@ -169,12 +177,13 @@ export class RequestService {
           select: {
             id: true,
             name: true,
-            _count: { select: { requests: { where: suggestions } } },
+            _count: { select: { requests: { where } } },
           },
         }),
       ],
       { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
     );
+
     const countsByStatus = new Map(
       statusCounts.map(({ status, _count }) => [status, _count._all]),
     );
@@ -197,8 +206,6 @@ export class RequestService {
       this.prisma.request.delete({ where }),
     );
   }
-
-
 
   private async changeNewRequest<T>(
     id: number,

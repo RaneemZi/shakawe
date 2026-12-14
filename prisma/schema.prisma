@@ -39,7 +39,7 @@ model User {
 
 model Section {
   id        Int       @id @default(autoincrement())
-  name      String    @unique
+  name      String    @unique()
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
   requests  Request[]
@@ -70,6 +70,10 @@ model Request {
   employee  Employee @relation(fields: [employeeId], references: [id])
   section   Section @relation(fields: [sectionId], references: [id], onDelete: Restrict)
   sectionId Int
+  
+  @@index([status])
+  @@index([sectionId])
+  @@index([employeeId])
 }
 
 model RevokedToken {

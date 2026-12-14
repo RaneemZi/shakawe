@@ -37,7 +37,13 @@ export class PrismaExceptionFilter extends BaseExceptionFilter {
           );
         }
 
-        if (constraintIndex === 'Request_sectionId_fkey') {
+        const { method } = host.switchToHttp().getRequest<{ method: string }>();
+
+        if (method === 'PATCH') {
+          return super.catch(new NotFoundException('Section not found'), host);
+        }
+
+        if (method === 'DELETE') {
           return super.catch(
             new ConflictException(
               'Cannot delete a section with existing requests',

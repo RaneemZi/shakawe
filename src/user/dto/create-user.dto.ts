@@ -13,6 +13,6 @@ export class CreateUserDto {
 
     @IsNotEmpty()
     @IsString()
-    @MinLength(3)
+    @MinLength(6)
     password: string;
 }
