@@ -7,7 +7,6 @@ import {
   Param,
   Delete,
   ParseIntPipe,
-  Req,
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
@@ -20,7 +19,7 @@ import { RolesGuard } from '../common/guards/roles.guard';
 import { Roles } from '../common/decorators/roles.decorator';
 import { signupDto } from '../auth/dto/signup-auth.dto';
 import { PositiveIdPipe } from '../common/pipes/positive-id.pipe';
-import type { AuthenticatedRequest } from '../common/guards/jwt-auth.guard';
+import { CurrentUser } from '../common/decorators/current-user.decorator';
 
 @ApiBearerAuth()
 @Controller('employee')
@@ -42,8 +41,8 @@ export class EmployeeController {
 
   @UseGuards(JwtAuthGuard)
   @Get('me')
-  findMe(@Req() request: AuthenticatedRequest) {
-    return this.employeeService.findMe(request.user.sub);
+  findMe(@CurrentUser('sub') userId: number) {
+    return this.employeeService.findMe(userId);
   }
 
   @UseGuards(JwtAuthGuard, RolesGuard)
@@ -57,9 +56,9 @@ export class EmployeeController {
   @Patch('me')
   updateMe(
     @Body() dto: UpdateEmployeeDto,
-    @Req() request: AuthenticatedRequest,
+    @CurrentUser('sub') userId: number,
   ) {
-    return this.employeeService.updateMe(request.user.sub, dto);
+    return this.employeeService.updateMe(userId, dto);
   }
 
   @UseGuards(JwtAuthGuard, RolesGuard)

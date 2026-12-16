@@ -11,9 +11,8 @@ import {
 } from '@nestjs/common';
 import { UserService } from './user.service';
 import { UpdateUserDto } from './dto/update-user.dto';
-import type { AuthenticatedRequest } from '../common/guards/jwt-auth.guard';
+import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
-import { Req } from '@nestjs/common';
 import { Roles } from '../common/decorators/roles.decorator';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { PositiveIdPipe } from '../common/pipes/positive-id.pipe';
@@ -34,9 +33,9 @@ export class UserController {
   @Get(':id')
   findOne(
     @Param('id', ParseIntPipe, PositiveIdPipe) id: number,
-    @Req() request: AuthenticatedRequest,
+    @CurrentUser('sub') userId: number,
   ) {
-    if (request.user.sub !== id) {
+    if (userId !== id) {
       throw new ForbiddenException('You can only view your own account');
     }
     return this.userService.findOne(id);
@@ -47,9 +46,9 @@ export class UserController {
   update(
     @Param('id', ParseIntPipe, PositiveIdPipe) id: number,
     @Body() updateUserDto: UpdateUserDto,
-    @Req() request: AuthenticatedRequest,
+    @CurrentUser('sub') userId: number,
   ) {
-    if (request.user.sub !== id) {
+    if (userId !== id) {
       throw new ForbiddenException('You can only update your own account');
     }
     return this.userService.update(id, updateUserDto);

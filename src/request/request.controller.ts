@@ -8,7 +8,6 @@ import {
   Delete,
   UseGuards,
   ParseIntPipe,
-  Req,
   DefaultValuePipe,
   Query,
 } from '@nestjs/common';
@@ -21,7 +20,7 @@ import {
   ApiNotFoundResponse,
 } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
-import type { AuthenticatedRequest } from '../common/guards/jwt-auth.guard';
+import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { Roles } from '../common/decorators/roles.decorator';
 import { PositiveIdPipe } from '../common/pipes/positive-id.pipe';
@@ -39,8 +38,8 @@ export class RequestController {
   @Post()
   @UseGuards(RolesGuard)
   @Roles('EMPLOYEE')
-  create(@Body() dto: CreateRequestDto, @Req() request: AuthenticatedRequest) {
-    return this.requestService.create(dto, request.user.sub);
+  create(@Body() dto: CreateRequestDto, @CurrentUser('sub') userId: number) {
+    return this.requestService.create(dto, userId);
   }
 
   @Get()
@@ -55,9 +54,9 @@ export class RequestController {
   @Roles('EMPLOYEE')
   findMine(
     @Query() query: ListRequestQueryDto,
-    @Req() request: AuthenticatedRequest,
+    @CurrentUser('sub') userId: number,
   ) {
-    return this.requestService.findMine(query, request.user.sub);
+    return this.requestService.findMine(query, userId);
   }
 
   @UseGuards(RolesGuard)
@@ -90,12 +89,12 @@ export class RequestController {
   update(
     @Param('id', ParseIntPipe, PositiveIdPipe) id: number,
     @Body() updateRequestDto: UpdateRequestDto,
-    @Req() request: AuthenticatedRequest,
+    @CurrentUser('sub') userId: number,
   ) {
     return this.requestService.updateMine(
       id,
       updateRequestDto,
-      request.user.sub,
+      userId,
     );
   }
 
@@ -118,8 +117,8 @@ export class RequestController {
   @ApiNoContentResponse({ description: 'Request deleted successfully' })
   async remove(
     @Param('id', ParseIntPipe, PositiveIdPipe) id: number,
-    @Req() request: AuthenticatedRequest,
+    @CurrentUser('sub') userId: number,
   ) {
-    await this.requestService.remove(id, request.user.sub);
+    await this.requestService.remove(id, userId);
   }
 }

@@ -4,8 +4,7 @@ import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login-auth.dto';
 import { HttpCode, HttpStatus } from '@nestjs/common';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
-import { Req } from '@nestjs/common';
-import type { AuthenticatedRequest } from '../common/guards/jwt-auth.guard';
+import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { signupDto } from './dto/signup-auth.dto';
 import { UserAgent } from '../common/decorators/user-agent.decorator';
 
@@ -26,19 +25,21 @@ export class AuthController {
   }
 
   @Post('logout')
-@ApiBearerAuth()
-@UseGuards(JwtAuthGuard)
-@HttpCode(HttpStatus.NO_CONTENT)
-async logout(@Req() request: AuthenticatedRequest) {
-  const { jti, exp } = request.user;
-  await this.authService.logout(jti, new Date(exp * 1000));
-}
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async logout(
+    @CurrentUser('jti') jti: string,
+    @CurrentUser('exp') exp: number,
+  ) {
+    await this.authService.logout(jti, new Date(exp * 1000));
+  }
 
   @Get('me')
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
-  me(@Req() request: AuthenticatedRequest) {
-    return this.authService.me(request.user.sub);
+  me(@CurrentUser('sub') userId: number) {
+    return this.authService.me(userId);
   }
 
 }
