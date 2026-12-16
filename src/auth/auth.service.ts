@@ -1,5 +1,5 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
-import { CreateUserDto } from '../user/dto/create-user.dto';
+import { Logger } from '@nestjs/common';
 import { UserService } from '../user/user.service';
 import { LoginDto } from './dto/login-auth.dto';
 import { JwtService } from '@nestjs/jwt';
@@ -15,6 +15,8 @@ export class AuthService {
     private jwtService: JwtService,
     private prisma: PrismaService,
   ) {}
+
+  private readonly logger = new Logger(AuthService.name);
 
   async signUp(dto: signupDto) {
     const { email, password, firstname, lastname } = dto;
@@ -50,7 +52,7 @@ export class AuthService {
     });
   }
 
-  async login(dto: LoginDto) {
+  async login(dto: LoginDto, userAgent: string) {
     const user = await this.userService.findCredentialsByEmail(dto.email);
     if (!user || !(await argon2.verify(user.password, dto.password))) {
       throw new UnauthorizedException('Invalid email or password');
@@ -59,6 +61,9 @@ export class AuthService {
       sub: user.id,
       jti: randomUUID(),
     });
+    this.logger.log(
+      `User ${user.id} logged in successfully | User-Agent: ${userAgent}`,
+    );
     return { accessToken };
   }
 

@@ -7,6 +7,7 @@ import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { Req } from '@nestjs/common';
 import type { AuthenticatedRequest } from '../common/guards/jwt-auth.guard';
 import { signupDto } from './dto/signup-auth.dto';
+import { UserAgent } from '../common/decorators/user-agent.decorator';
 
 @Controller('auth')
 export class AuthController {
@@ -19,8 +20,9 @@ export class AuthController {
 
   @Post('login')
   @HttpCode(HttpStatus.OK)
-  login(@Body() loginDto: LoginDto) {
-    return this.authService.login(loginDto);
+  login(@Body() loginDto: LoginDto,
+  @UserAgent() userAgent: string) {
+    return this.authService.login(loginDto, userAgent);
   }
 
   @Post('logout')

@@ -11,7 +11,7 @@ export class LoginDto {
 
     @IsString()
     @IsNotEmpty()
-    @MinLength(3)
+    @MinLength(6)
     @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
     password: string;
 }
