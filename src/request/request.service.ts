@@ -71,7 +71,9 @@ export class RequestService {
     return { items, total, page, limit, totalPages: Math.ceil(total / limit) };
   }
 
-  findMine(query: ListRequestQueryDto, userId: number) {
+  async findMine(query: ListRequestQueryDto, userId: number) {
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 10;
     const { title, sectionName, type, status } = query;
     const where: Prisma.RequestWhereInput = {
       employee: { userId },
@@ -89,13 +91,19 @@ export class RequestService {
 
     if (type) where.type = type;
     if (status) where.status = status;
-    return this.prisma.request.findMany({
-      where,
-      orderBy: { id: 'asc' },
-      skip: ((query.page ?? 1) - 1) * (query.limit ?? 10),
-      take: query.limit ?? 10,
-      select: requestSelect,
-    });
+
+    const [items, total] = await this.prisma.$transaction([
+      this.prisma.request.findMany({
+        where,
+        orderBy: { id: 'asc' },
+        skip: (page - 1) * limit,
+        take: limit,
+        select: requestSelect,
+      }),
+      this.prisma.request.count({ where }),
+    ]);
+
+    return { items, total, page, limit, totalPages: Math.ceil(total / limit) };
   }
 
   findOne(id: number) {
