@@ -17,6 +17,7 @@ export class TransformResponseInterceptor implements NestInterceptor {
           success: true,
           statusCode: response.statusCode,
           data,
+          message: null,
           timestamp: new Date().toISOString(),
         };
       }),
